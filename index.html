@@ -1,0 +1,347 @@
+﻿<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stelle Circumpolari e Occidue - San Giorgio del Sannio</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #070a13;
+            color: #e2e8f0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            overflow-x: hidden;
+        }
+        header {
+            background: linear-gradient(180deg, #111827 0%, #070a13 100%);
+            padding: 12px 20px;
+            text-align: center;
+            border-bottom: 1px solid #1f2937;
+        }
+        h1 {
+            margin: 0;
+            font-size: 1.3rem;
+            color: #38bdf8;
+            letter-spacing: 0.5px;
+        }
+        .subtitle {
+            margin: 3px 0 0 0;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+        #controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            padding: 12px;
+            background-color: #111827;
+            border-bottom: 1px solid #1f2937;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .time-stepper {
+            display: flex;
+            gap: 4px;
+        }
+        .time-stepper button {
+            flex: 1;
+            background-color: #374151;
+            height: 38px;
+        }
+        label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #64748b;
+            font-weight: bold;
+        }
+        input, button {
+            background-color: #1f2937;
+            border: 1px solid #374151;
+            color: white;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            outline: none;
+            box-sizing: border-box;
+            height: 38px;
+        }
+        button {
+            cursor: pointer;
+            font-weight: bold;
+            border: none;
+            transition: background 0.2s;
+        }
+        #btn-animate {
+            background-color: #0284c7;
+            color: white;
+        }
+        #btn-animate.active {
+            background-color: #ef4444;
+        }
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 55vh;
+            min-height: 350px;
+            background: #02040a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+        }
+        #legend {
+            padding: 12px;
+            background-color: #111827;
+            font-size: 0.8rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            border-top: 1px solid #1f2937;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .line-circ { width: 12px; height: 2px; background-color: #ef4444; border-style: dashed; }
+        .line-horiz { width: 12px; height: 2px; background-color: #10b981; }
+        .dot-star { width: 6px; height: 6px; background-color: #ffffff; border-radius: 50%; }
+        
+        #info-panel {
+            padding: 15px;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            background-color: #0b0f19;
+            border-top: 1px solid #1f2937;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .highlight { color: #38bdf8; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Il "Recinto" del Cielo: Stelle Circumpolari e Occidue</h1>
+    <div class="subtitle">Prospettiva Nord dal piano di San Giorgio del Sannio (BN) &bull; Lat: 41°04' N</div>
+</header>
+
+<div id="controls">
+    <div class="control-group">
+        <label>Animazione Volte</label>
+        <button id="btn-animate" onclick="toggleAnimation()">AVVIA ROTAZIONE</button>
+    </div>
+    <div class="control-group">
+        <label>Tempo Siderale</label>
+        <div class="time-stepper">
+            <button onclick="stepHour(-1)">-1h</button>
+            <button onclick="stepHour(1)">+1h</button>
+        </div>
+    </div>
+    <div class="control-group">
+        <label>Latitudine del Luogo</label>
+        <input type="number" id="input-lat" value="41.0667" step="0.1" onchange="updateLat()">&deg; N
+    </div>
+</div>
+
+<div id="main-layout">
+    <div id="canvas-container">
+        <canvas id="starCanvas"></canvas>
+    </div>
+</div>
+
+<div id="legend">
+    <div class="legend-item"><span class="dot-star" style="background-color:#f43f5e;"></span> Circumpolari (Sempre Visibili)</div>
+    <div class="legend-item"><span class="dot-star" style="background-color:#38bdf8;"></span> Occidue (Sorgono/Tramontano)</div>
+    <div class="legend-item"><span style="border: 1px dashed #ef4444; padding: 1px 4px; font-size:0.7rem;">Limite Rosso</span> Recinto del Limite Circumpolare</div>
+    <div class="legend-item"><span style="border: 1px solid #10b981; padding: 1px 4px; font-size:0.7rem;">Linea Verde</span> Orizzonte Geometrico Nord</div>
+</div>
+
+<div id="info-panel">
+    <p><strong>Guida per i Ragazzi:</strong><br>
+    Questo simulatore mostra la volta celeste guardando esattamente verso <strong>Nord</strong>. Al centro perfetto della rotazione si trova il <strong>Polo Nord Celeste</strong> (vicinissimo alla Stella Polare).<br><br>
+    - <strong>Il Recinto Rosso:</strong> Tutte le stelle all'interno del cerchio tratteggiato rosso non scendono mai sotto la linea verde dell'orizzonte. Sono le stelle <span style="color:#f43f5e; font-weight:bold;">Circumpolari</span> (come l'Orsa Maggiore o Cassiopea).<br>
+    - <strong>Le Stelle Occidue:</strong> Le stelle esterne al recinto (<span style="color:#38bdf8; font-weight:bold;">Occidue</span>, come Vega o Deneb) compiono un cerchio più ampio che le costringe a intersecare la linea verde dell'orizzonte, scomparendo sotto di esso (tramonto) e ricomparendo più tardi (sorgere).
+    </p>
+</div>
+
+<script>
+const canvas = document.getElementById('starCanvas');
+const ctx = canvas.getContext('2d');
+
+let latDeg = 41.0667; // Latitudine esatta San Giorgio del Sannio
+let lst = 0; // Local Sidereal Time (espresso in gradi angolari, 0-360)
+let isAnimating = false;
+let animationId = null;
+
+// Database geometrico rigido di stelle reali con coordinate immutabili (Ascensione Retta in ore, Declinazione in gradi)
+const STARS_DB = [
+    { name: "Polaris", ra: 2.53, dec: 89.26, mag: 2.0 }, // Stella Polare
+    { name: "Dubhe (Orsa Magg)", ra: 11.06, dec: 61.75, mag: 1.8 },
+    { name: "Merak (Orsa Magg)", ra: 11.03, dec: 56.38, mag: 2.3 },
+    { name: "Alioth (Orsa Magg)", ra: 12.90, dec: 55.96, mag: 1.8 },
+    { name: "Mizar (Orsa Magg)", ra: 13.40, dec: 54.92, mag: 2.2 },
+    { name: "Alkaid (Orsa Magg)", ra: 13.79, dec: 49.31, mag: 1.9 },
+    { name: "Schedar (Cassiopea)", ra: 0.68, dec: 56.54, mag: 2.2 },
+    { name: "Caph (Cassiopea)", ra: 0.15, dec: 59.15, mag: 2.3 },
+    { name: "Ruchbah (Cassiopea)", ra: 1.43, dec: 60.24, mag: 2.7 },
+    { name: "Vega", ra: 18.62, dec: 38.78, mag: 0.0 }, // Occidua a San Giorgio
+    { name: "Deneb", ra: 20.69, dec: 45.28, mag: 1.2 }, // Occidua (sfiora l'orizzonte)
+    { name: "Capella", ra: 5.27, dec: 46.00, mag: 0.1 }, // Circumpolare per pochissimo
+    { name: "Castore", ra: 7.57, dec: 31.88, mag: 1.6 }, // Occidua netta
+    { name: "Polluce", ra: 7.75, dec: 28.02, mag: 1.1 }  // Occidua netta
+];
+
+function draw() {
+    const w = canvas.width / window.devicePixelRatio;
+    const h = canvas.height / window.devicePixelRatio;
+    ctx.clearRect(0, 0, w, h);
+
+    const centerX = w / 2;
+    // Il Polo Celeste si trova a un'altezza dall'orizzonte pari alla Latitudine del luogo
+    const scale = h / 110; // Fattore di scala pixel/gradi
+    const poleY = h - 30 - (latDeg * scale); 
+    const horizonY = h - 30;
+
+    // 1. DISEGNO DELL'ORIZZONTE (LINEA VERDE)
+    ctx.beginPath();
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 3;
+    ctx.moveTo(10, horizonY);
+    ctx.lineTo(w - 10, horizonY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText("ORIZZONTE GEOMETRICO NORD", centerX, horizonY + 18);
+
+    // 2. RECINTO DELLE CIRCOMPOLARI (CERCHIO ROSSO TRATTEGGIATO)
+    // Il raggio angolare del recinto delle stelle che non tramontano mai è esattamente uguale alla latitudine
+    const limitRadiusPixels = latDeg * scale;
+    ctx.beginPath();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.arc(centerX, poleY, limitRadiusPixels, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.setLineDash([]); // Reset linea continua
+
+    // Etichetta del Polo Nord Celeste
+    ctx.beginPath();
+    ctx.fillStyle = '#ef4444';
+    ctx.arc(centerX, poleY, 3, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '10px sans-serif';
+    ctx.fillText("POLO NORD CELESTE", centerX, poleY - 8);
+
+    // LIMITI DEL RECINTO DIDATTICO
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'italic 10px sans-serif';
+    ctx.fillText("CONFINE DEL RECINTO (Sotto questa linea le stelle tramontano)", centerX, poleY + limitRadiusPixels - 6);
+
+    // 3. CALCOLO E PROIEZIONE DELLE STELLE
+    STARS_DB.forEach(star => {
+        // Angolo orario siderale della stella: t = LST - RA (convertito tutto in radianti)
+        const starRaDeg = star.ra * 15; // 1 ora = 15 gradi
+        const hourAngleRad = ((lst - starRaDeg) * Math.PI) / 180;
+        const decRad = (star.dec * Math.PI) / 180;
+
+        // Trasformazione geometrica sulla proiezione polare piana dello schermo
+        // La distanza angolare dal polo è il codice della colatitudine (90 - dec)
+        const angularDistFromPole = 90 - star.dec;
+        const r = angularDistFromPole * scale;
+
+        // Coordinate cartesiane sullo schermo rispetto al Polo Celeste
+        const starX = centerX + r * Math.sin(hourAngleRad);
+        const starY = poleY + r * Math.cos(hourAngleRad);
+
+        // Classificazione scientifica rigorosa
+        const isCircumpolar = star.dec > (90 - latDeg);
+
+        // Controllo visivo: se la stella si trova sotto l'orizzonte geometrico, la disegnamo in trasparenza o oscurata
+        if (starY <= horizonY) {
+            ctx.beginPath();
+            ctx.fillStyle = isCircumpolar ? '#f43f5e' : '#38bdf8';
+            ctx.arc(starX, starY, Math.max(1.5, 4 - star.mag), 0, 2 * Math.PI);
+            ctx.fill();
+
+            // Nome della stella
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '10px sans-serif';
+            ctx.fillText(star.name, starX, starY - 6);
+        } else {
+            // Stella geometricamente tramontata sotto la linea dell'orizzonte
+            ctx.beginPath();
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.15)'; // Trasparenza didattica per mostrare dove si trova sotto terra
+            ctx.arc(starX, starY, 2, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.2)';
+            ctx.font = 'italic 9px sans-serif';
+            ctx.fillText(star.name + " (tramontata)", starX, starY - 4);
+        }
+    });
+}
+
+function stepHour(amount) {
+    // 1 ora di tempo siderale equivale a uno spostamento angolare di 15 gradi
+    lst = (lst + (amount * 15)) % 360;
+    if (lst < 0) lst += 360;
+    draw();
+}
+
+function toggleAnimation() {
+    isAnimating = !isAnimating;
+    const btn = document.getElementById('btn-animate');
+    if (isAnimating) {
+        btn.innerText = "FERMA ROTAZIONE";
+        btn.classList.add('active');
+        animate();
+    } else {
+        btn.innerText = "AVVIA ROTAZIONE";
+        btn.classList.remove('active');
+        cancelAnimationFrame(animationId);
+    }
+}
+
+function animate() {
+    lst = (lst + 0.2) % 360; // Velocità di rotazione fluida della volta
+    draw();
+    if (isAnimating) {
+        animationId = requestAnimationFrame(animate);
+    }
+}
+
+function updateLat() {
+    const val = parseFloat(document.getElementById('input-lat').value);
+    if (!isNaN(val) && val >= 0 && val <= 90) {
+        latDeg = val;
+        draw();
+    }
+}
+
+function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width * window.devicePixelRatio;
+    canvas.height = rect.height * window.devicePixelRatio;
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    draw();
+}
+
+window.addEventListener('resize', resizeCanvas);
+setTimeout(() => { resizeCanvas(); }, 150);
+</script>
+
+</body>
+</html>
